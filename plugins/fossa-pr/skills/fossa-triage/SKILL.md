@@ -1,6 +1,7 @@
 ---
 name: fossa-triage
 description: Triage the FOSSA issues on a GitHub pull request, for example when the FOSSA CI check (check-fossa) fails. Lists the issues, tells new ones from ones already on the base branch, and fixes or ignores each one, or requests a fossabot upgrade PR for eligible dependency vulnerabilities. Use when the user mentions FOSSA, a failing FOSSA check, or license or vulnerability issues on a PR.
+license: MIT
 ---
 
 # FOSSA issues on a PR
