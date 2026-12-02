@@ -1,6 +1,7 @@
 ---
 name: fossa
 description: Work with FOSSA (app.fossa.com) via its REST API — check whether a scan/analysis finished, list and ignore issues, generate attribution reports and SBOMs (CycloneDX/SPDX), list dependencies, fix misidentified or unresolved dependencies, correct licenses and copyrights, conclude licenses, look up packages in FOSSA's registry, and manage policies, projects, and release groups. Use whenever the user mentions FOSSA, fossa-deps, a FOSSA project/scan/issue/report, or license compliance tasks on app.fossa.com.
+license: MIT
 ---
 
 # FOSSA API skill
@@ -12,7 +13,7 @@ FOSSA scans software projects for open-source license compliance and vulnerabili
 - Base URL: `https://app.fossa.com/api`
 - Auth header on every call: `Authorization: Bearer $FOSSA_API_KEY`
 - The token must be a **full** token (push-only tokens can upload builds but can't read issues/reports). Tokens are scoped to the user's **currently active organization** — a valid token 404s on another org's resources.
-- If `FOSSA_API_KEY` isn't set, ask the user to export it (app.fossa.com → Settings → Integrations → API). Never ask them to paste the token into the conversation.
+- If `FOSSA_API_KEY` isn't set, ask the user to export it (app.fossa.com → Settings → Integrations → API). In a hosted agent with no shell of the user's (for example GitHub Copilot cloud agent), the user sets it as a secret in the agent's settings instead; tell them so rather than asking for the value. Never ask them to paste the token into the conversation.
 
 ```bash
 # sanity check — should return a JSON array of projects

@@ -1,10 +1,21 @@
-# fossa-skill — Claude skill for the FOSSA API
+# fossa-skill — an agent skill for the FOSSA API
 
-A [Claude agent skill](https://docs.claude.com/en/docs/agents-and-tools/agent-skills) that teaches Claude to drive FOSSA (app.fossa.com) through its REST API: check scans, pull and ignore issues, generate attribution reports and SBOMs, fix misidentified dependencies, correct licenses, and manage policies, teams, users, and release groups — the happy paths, with the real-world gotchas documented.
+An [Agent Skill](https://agentskills.io) that teaches Claude, GitHub Copilot, and other agents that read `SKILL.md` to drive FOSSA (app.fossa.com) through its REST API: check scans, pull and ignore issues, generate attribution reports and SBOMs, fix misidentified dependencies, correct licenses, and manage policies, teams, users, and release groups — the happy paths, with the real-world gotchas documented.
 
 The skill is plain Markdown + `curl`/`jq` recipes. No runtime, no dependencies, nothing to host — your security team can read every line of what it does.
 
 ## Install
+
+The `fossa/` directory is the whole skill. Every agent below loads the same files; only where they live differs.
+
+**Any agent, with the GitHub CLI** (2.90 or later; `gh skill` is in public preview):
+
+```bash
+gh skill install fossas/fossa-skill fossa --agent github-copilot --scope user   # or --agent claude-code, --scope project
+gh skill update fossa                                                           # later, to pull changes
+```
+
+At project scope GitHub Copilot (and Codex, Cursor and others) share `.agents/skills/`; add `--pin <tag-or-sha>` to hold a version. Install `fossa` only: `fossa-triage` (under `plugins/`) needs the fossa-pr plugin's MCP server and does nothing on its own.
 
 **Claude Code (CLI/IDE):** copy the `fossa/` directory into `~/.claude/skills/` (personal) or `<repo>/.claude/skills/` (per-project):
 
@@ -16,10 +27,43 @@ Then just ask Claude to do FOSSA things ("check if my scan finished", "generate 
 
 **claude.ai (web/desktop):** zip the `fossa/` directory and upload it under Settings → Capabilities → Skills.
 
+### GitHub Copilot
+
+Copilot reads skills in Copilot CLI, agent mode in VS Code, Visual Studio and JetBrains IDEs, and Copilot cloud agent on github.com ([About agent skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills)).
+
+- **Personal** (Copilot CLI and the IDEs, every repo): `~/.copilot/skills/fossa/`.
+- **Per repository** (everyone working in the repo, and what cloud agent reads): commit it as `.github/skills/fossa/` (`.agents/skills/` and `.claude/skills/` also work).
+
+```bash
+cp -r fossa ~/.copilot/skills/                 # personal
+mkdir -p .github/skills && cp -r fossa .github/skills/   # per repository, then commit
+```
+
+Copilot picks the skill from its description when you mention FOSSA; to call it explicitly, type `/fossa` in VS Code chat, or say "use the /fossa skill to …" in Copilot CLI (run `/skills reload` after copying it in a running session).
+
+**Copilot cloud agent** runs the recipes in a GitHub Actions sandbox, so it needs two repository settings before it can reach FOSSA:
+
+1. **Token:** Settings → Secrets and variables → **Agents** → New repository secret, named `FOSSA_API_KEY` ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/configure-secrets-and-variables)). Don't use a `COPILOT_MCP_` prefix: those secrets reach MCP servers only, not the shell the recipes run in. Actions and Codespaces secrets are not passed to the agent.
+2. **Network:** Settings → Copilot → Internet access → Custom allowlist → add `app.fossa.com` ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/customize-the-agent-firewall)). Without it the agent's firewall blocks every API call.
+
+`curl` and `jq` are already on the runner image. If you want the agent to run `fossa analyze` too, install the CLI in `.github/workflows/copilot-setup-steps.yml` on the default branch ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/customize-the-agent-environment); the job must be named `copilot-setup-steps`, and the firewall does not apply to setup steps):
+
+```yaml
+name: Copilot Setup Steps
+on: workflow_dispatch
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - run: curl -H 'Cache-Control: no-cache' https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh | bash
+```
+
 ## Auth setup (one time)
 
 1. Create a FOSSA API token: app.fossa.com → Settings → Integrations → API. Use a **full** token (push-only tokens can upload builds but cannot read issues/reports).
-2. Make it available to Claude as `FOSSA_API_KEY`:
+2. Make it available to your agent as `FOSSA_API_KEY` (for Copilot cloud agent, use the Agents secret above instead):
 
 ```bash
 export FOSSA_API_KEY=<your token>       # e.g. in ~/.zshrc, or your CI secret store
@@ -45,9 +89,13 @@ fossa/
     policies-and-projects.md     # policies, project settings, teams & users, release groups
 plugins/
   fossa-pr/                      # plugin for Claude Code and Codex: FOSSA issues on a pull request
+.github/
+  scripts/validate_skills.py     # CI: every SKILL.md and manifest loads in Claude, Codex, and Copilot
 ```
 
 ## Plugin: fossa-pr (Claude Code and Codex)
+
+Not yet tested with GitHub Copilot: Copilot users get the `fossa` skill above, which covers the same API work without the pane.
 
 `plugins/fossa-pr` shows the FOSSA issues on a GitHub pull request, for example when the FOSSA CI check fails. It marks the issues the PR brought in, and lets you explain, fix, ignore, or request a fossabot upgrade PR for eligible dependency vulnerabilities, without opening the FOSSA web app. In Claude Code it opens a pane with buttons; in Codex Desktop it shows a widget.
 
