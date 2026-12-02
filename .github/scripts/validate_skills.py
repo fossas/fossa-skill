@@ -6,7 +6,7 @@ Copilot surfaces (CLI, VS Code, Visual Studio, JetBrains, cloud agent). This
 checks the strictest of their documented rules. It does not start any agent,
 so it cannot prove a skill loads; it catches the mistakes that stop one loading.
 
-- frontmatter is a YAML mapping (parsed with PyYAML) with non-empty string
+- frontmatter is a YAML mapping (parsed with PyYAML, duplicate keys rejected) with non-empty string
   `name`, `description` and `license`
 - `name`: 1-64 chars, lowercase letters, digits and single hyphens, equal to
   the skill's directory name (Agent Skills spec; VS Code rejects a mismatch)
@@ -16,7 +16,7 @@ so it cannot prove a skill loads; it catches the mistakes that stop one loading.
   the installer's machine) into an installed copy; a copy committed back here
   would pin installers to a stale tree or publish a local path
 - every `references/<file>.md` a SKILL.md names, in backticks or as a
-  Markdown link target, exists
+  Markdown link target (with or without a fragment or title), exists
 - every `*.json` manifest parses
 
 Run: python3 .github/scripts/validate_skills.py  (needs PyYAML; exit 1 on any error)
@@ -33,6 +33,21 @@ NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 errors = []
 
 
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """SafeLoader that rejects a mapping key given twice (YAML requires unique keys; PyYAML
+    would silently keep the last one, so `metadata: {github-repo: x}` then `metadata: {}` hid
+    the first mapping from the provenance check)."""
+
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if key in seen:
+                raise yaml.constructor.ConstructorError(None, None, f"duplicate key {key!r}", key_node.start_mark)
+            seen.add(key)
+        return super().construct_mapping(node, deep=deep)
+
+
 def frontmatter(path):
     """Return (mapping or None, error or None, body)."""
     text = path.read_text(encoding="utf-8")
@@ -42,7 +57,7 @@ def frontmatter(path):
     if end == -1:
         return None, "frontmatter is not closed with ---", text
     try:
-        fields = yaml.safe_load(text[4:end])
+        fields = yaml.load(text[4:end], Loader=_UniqueKeyLoader)
     except yaml.YAMLError as e:
         return None, f"frontmatter is not valid YAML ({e})", text
     if not isinstance(fields, dict):
@@ -75,7 +90,7 @@ for path in skills:
     leaked = sorted(k for k in meta if str(k).startswith("github-") or k == "local-path")
     if leaked:
         errors.append(f"{rel}: install provenance committed (metadata: {', '.join(leaked)}); strip it (gh skill publish --fix)")
-    refs = re.findall(r"`(references/[A-Za-z0-9_./-]+\.md)`", body) + re.findall(r"\]\((references/[A-Za-z0-9_./-]+\.md)(?:#[^)]*)?\)", body)
+    refs = re.findall(r"`(references/[A-Za-z0-9_./-]+\.md)`", body) + re.findall(r"\]\(\s*<?(references/[A-Za-z0-9_./-]+\.md)(?:#[^\s)>]*)?>?(?:\s+[^)]*)?\)", body)
     for ref in sorted(set(refs)):
         if not (path.parent / ref).is_file():
             errors.append(f"{rel}: names `{ref}`, which does not exist")

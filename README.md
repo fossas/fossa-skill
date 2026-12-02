@@ -35,8 +35,9 @@ Copilot reads skills in Copilot CLI, agent mode in VS Code (1.108+), Visual Stud
 - **Per repository** (everyone working in the repo, and what cloud agent reads): commit it as `.github/skills/fossa/` (`.agents/skills/` and `.claude/skills/` also work).
 
 ```bash
-mkdir -p ~/.copilot/skills && cp -r fossa ~/.copilot/skills/   # personal
-mkdir -p .github/skills && cp -r fossa .github/skills/   # per repository, then commit
+# from a checkout of this repo (git clone https://github.com/fossas/fossa-skill)
+mkdir -p ~/.copilot/skills && cp -r fossa-skill/fossa ~/.copilot/skills/                            # personal
+mkdir -p your-repo/.github/skills && cp -r fossa-skill/fossa your-repo/.github/skills/              # per repository, then commit in your-repo
 ```
 
 Copilot picks the skill from its description when you mention FOSSA; to call it explicitly, type `/fossa` in VS Code chat, or say "use the /fossa skill to …" in Copilot CLI (run `/skills reload` after copying it in a running session).
@@ -44,7 +45,7 @@ Copilot picks the skill from its description when you mention FOSSA; to call it 
 **Copilot cloud agent** runs each session in a **Cloud** sandbox (the default) or on **GitHub Actions**; you pick when you start the session and can't change it afterwards ([About cloud sandboxes](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/about-cloud-sandboxes)). Both read the same two repository settings, and need them before they can reach FOSSA:
 
 1. **Token:** Settings → Secrets and variables → **Agents** → New repository secret, named `FOSSA_API_KEY` ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/configure-secrets-and-variables)). Don't use a `COPILOT_MCP_` prefix: those secrets reach MCP servers only, not the shell the recipes run in. Actions and Codespaces secrets are not passed to the agent.
-2. **Network:** Settings → Copilot → Internet access → Custom allowlist → add `app.fossa.com` ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/customize-the-agent-firewall)). Without it the agent's firewall blocks every API call. The change applies to new sessions only, so start a new one after adding it.
+2. **Network:** Settings → Copilot → Internet access → Custom allowlist → add `app.fossa.com` ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/customize-the-agent-firewall)). Without it the agent's firewall blocks every API call. The change applies to new sessions only, so start a new one after adding it. If the agent will also run `fossa analyze` (below), add `analysis.fossa.com` and `s3.us-east-1.amazonaws.com` too: the CLI uploads through them ([fossa-cli network requirements](https://github.com/fossas/fossa-cli/blob/master/docs/walkthroughs/proxy-configuration.md#network-connectivity)). The S3 entry opens all of that region's S3 to the agent; skip it if your security team won't allow that, and keep the agent to the API recipes. Self-hosted FOSSA instances use their own hosts.
 
 The recipes need `curl` and `jq`. Both are on GitHub's Ubuntu Actions runner image; GitHub doesn't document the Cloud sandbox's tool set, so if a session there reports `jq: command not found`, start the session on **Actions** instead. To have the agent run `fossa analyze` too, choose **Actions** and install the CLI with setup steps: these run only in Actions sessions, never in a Cloud sandbox. Put them in `.github/workflows/copilot-setup-steps.yml` on the default branch ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/customize-the-agent-environment); the job must be named `copilot-setup-steps`, and the firewall does not apply to setup steps):
 
