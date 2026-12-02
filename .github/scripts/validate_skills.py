@@ -26,7 +26,10 @@ import pathlib
 import re
 import sys
 
-import yaml
+try:
+    import yaml
+except ImportError:
+    sys.exit("validate_skills.py needs PyYAML: python3 -m pip install pyyaml==6.0.2")
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -39,9 +42,11 @@ class _UniqueKeyLoader(yaml.SafeLoader):
     the first mapping from the provenance check)."""
 
     def construct_mapping(self, node, deep=False):
+        self.flatten_mapping(node)  # resolve `<<` merge keys first, as SafeConstructor does
         seen = set()
         for key_node, _ in node.value:
             key = self.construct_object(key_node, deep=deep)
+            key = key if isinstance(key, (str, int, float, bool, type(None))) else repr(key)
             if key in seen:
                 raise yaml.constructor.ConstructorError(None, None, f"duplicate key {key!r}", key_node.start_mark)
             seen.add(key)
@@ -90,7 +95,7 @@ for path in skills:
     leaked = sorted(k for k in meta if str(k).startswith("github-") or k == "local-path")
     if leaked:
         errors.append(f"{rel}: install provenance committed (metadata: {', '.join(leaked)}); strip it (gh skill publish --fix)")
-    refs = re.findall(r"`(references/[A-Za-z0-9_./-]+\.md)`", body) + re.findall(r"\]\(\s*<?(references/[A-Za-z0-9_./-]+\.md)(?:#[^\s)>]*)?>?(?:\s+[^)]*)?\)", body)
+    refs = re.findall(r"`(?:\./)?(references/[A-Za-z0-9_./-]+\.md)`", body) + re.findall(r"\]\(\s*<?(?:\./)?(references/[A-Za-z0-9_./-]+\.md)(?:#[^\s)>]*)?>?(?:\s+[^)]*)?\)", body)
     for ref in sorted(set(refs)):
         if not (path.parent / ref).is_file():
             errors.append(f"{rel}: names `{ref}`, which does not exist")

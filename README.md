@@ -17,10 +17,10 @@ gh skill update fossa                                                           
 
 At project scope GitHub Copilot (and Codex, Cursor and others) share `.agents/skills/`; add `--pin <tag-or-sha>` to hold a version. Install `fossa` only: `fossa-triage` (under `plugins/`) needs the fossa-pr plugin's MCP server and does nothing on its own.
 
-**Claude Code (CLI/IDE):** copy the `fossa/` directory into `~/.claude/skills/` (personal) or `<repo>/.claude/skills/` (per-project):
+**Claude Code (CLI/IDE):** copy the `fossa/` directory into `~/.claude/skills/` (personal) or `<repo>/.claude/skills/` (per-project). The copy commands in this README run from inside a clone of this repo (`git clone https://github.com/fossas/fossa-skill && cd fossa-skill`):
 
 ```bash
-cp -r fossa ~/.claude/skills/
+mkdir -p ~/.claude/skills && cp -r fossa ~/.claude/skills/
 ```
 
 Then just ask Claude to do FOSSA things ("check if my scan finished", "generate a CycloneDX SBOM for project X") — or invoke it explicitly with `/fossa`.
@@ -35,14 +35,14 @@ Copilot reads skills in Copilot CLI, agent mode in VS Code (1.108+), Visual Stud
 - **Per repository** (everyone working in the repo, and what cloud agent reads): commit it as `.github/skills/fossa/` (`.agents/skills/` and `.claude/skills/` also work).
 
 ```bash
-# from a checkout of this repo (git clone https://github.com/fossas/fossa-skill)
-mkdir -p ~/.copilot/skills && cp -r fossa-skill/fossa ~/.copilot/skills/                            # personal
-mkdir -p your-repo/.github/skills && cp -r fossa-skill/fossa your-repo/.github/skills/              # per repository, then commit in your-repo
+# run from inside your clone of this repo, like the Claude Code command above
+mkdir -p ~/.copilot/skills && cp -r fossa ~/.copilot/skills/                                    # personal
+mkdir -p /path/to/your-repo/.github/skills && cp -r fossa /path/to/your-repo/.github/skills/    # per repository; then commit it in your-repo
 ```
 
 Copilot picks the skill from its description when you mention FOSSA; to call it explicitly, type `/fossa` in VS Code chat, or say "use the /fossa skill to …" in Copilot CLI (run `/skills reload` after copying it in a running session).
 
-**Copilot cloud agent** runs each session in a **Cloud** sandbox (the default) or on **GitHub Actions**; you pick when you start the session and can't change it afterwards ([About cloud sandboxes](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/about-cloud-sandboxes)). Both read the same two repository settings, and need them before they can reach FOSSA:
+**Copilot cloud agent** runs each session in a **Cloud** sandbox (the default) or on **GitHub Actions**; you pick when you start the session and can't change it afterwards ([About cloud sandboxes](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/about-cloud-sandboxes)). A registered custom environment is a third option this guide doesn't cover. Cloud and Actions both read the same two repository settings, and need them before they can reach FOSSA:
 
 1. **Token:** Settings → Secrets and variables → **Agents** → New repository secret, named `FOSSA_API_KEY` ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/configure-secrets-and-variables)). Don't use a `COPILOT_MCP_` prefix: those secrets reach MCP servers only, not the shell the recipes run in. Actions and Codespaces secrets are not passed to the agent.
 2. **Network:** Settings → Copilot → Internet access → Custom allowlist → add `app.fossa.com` ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/customize-the-agent-firewall)). Without it the agent's firewall blocks every API call. The change applies to new sessions only, so start a new one after adding it. If the agent will also run `fossa analyze` (below), add `analysis.fossa.com` and `s3.us-east-1.amazonaws.com` too: the CLI uploads through them ([fossa-cli network requirements](https://github.com/fossas/fossa-cli/blob/master/docs/walkthroughs/proxy-configuration.md#network-connectivity)). The S3 entry opens all of that region's S3 to the agent; skip it if your security team won't allow that, and keep the agent to the API recipes. Self-hosted FOSSA instances use their own hosts.
