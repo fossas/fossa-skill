@@ -41,19 +41,29 @@ class _UniqueKeyLoader(yaml.SafeLoader):
     would silently keep the last one, so `metadata: {github-repo: x}` then `metadata: {}` hid
     the first mapping from the provenance check)."""
 
-    def construct_mapping(self, node, deep=False):
-        # Check the keys written in THIS mapping before `<<` merges are expanded: an explicit key may
-        # override a merged one (YAML merge semantics), but the same key written twice is an error.
-        # Each merge source is itself a mapping node, checked when it is constructed.
+    def _check_unique(self, node, deep):
+        """Raise on a key written twice in this mapping node, and in every mapping it merges
+        with `<<` (inline or anchored, single or in a list): flatten_mapping splices a merge
+        source's pairs into its parent without constructing it, so its keys are checked here."""
         seen = set()
-        for key_node, _ in node.value:
+        for key_node, value_node in node.value:
             if key_node.tag == "tag:yaml.org,2002:merge":
+                sources = value_node.value if isinstance(value_node, yaml.SequenceNode) else [value_node]
+                for src in sources:
+                    if isinstance(src, yaml.MappingNode):
+                        self._check_unique(src, deep)
                 continue
             key = self.construct_object(key_node, deep=deep)
             key = key if isinstance(key, (str, int, float, bool, type(None))) else repr(key)
             if key in seen:
                 raise yaml.constructor.ConstructorError(None, None, f"duplicate key {key!r}", key_node.start_mark)
             seen.add(key)
+
+    def construct_mapping(self, node, deep=False):
+        # Duplicates are checked among the keys WRITTEN in this mapping and in each merge source,
+        # before `<<` merges are expanded: an explicit key may override a merged one (YAML merge
+        # semantics), but the same key written twice anywhere is an error.
+        self._check_unique(node, deep)
         self.flatten_mapping(node)  # then resolve `<<` merge keys, as SafeConstructor does
         return super().construct_mapping(node, deep=deep)
 
