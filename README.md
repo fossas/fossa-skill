@@ -29,24 +29,24 @@ Then just ask Claude to do FOSSA things ("check if my scan finished", "generate 
 
 ### GitHub Copilot
 
-Copilot reads skills in Copilot CLI, agent mode in VS Code, Visual Studio and JetBrains IDEs, and Copilot cloud agent on github.com ([About agent skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills)).
+Copilot reads skills in Copilot CLI, agent mode in VS Code (1.108+), Visual Studio (18.6+) and JetBrains IDEs (preview), and Copilot cloud agent on github.com ([About agent skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills); IDE versions per GitHub's Copilot feature matrix).
 
 - **Personal** (Copilot CLI and the IDEs, every repo): `~/.copilot/skills/fossa/`.
 - **Per repository** (everyone working in the repo, and what cloud agent reads): commit it as `.github/skills/fossa/` (`.agents/skills/` and `.claude/skills/` also work).
 
 ```bash
-cp -r fossa ~/.copilot/skills/                 # personal
+mkdir -p ~/.copilot/skills && cp -r fossa ~/.copilot/skills/   # personal
 mkdir -p .github/skills && cp -r fossa .github/skills/   # per repository, then commit
 ```
 
 Copilot picks the skill from its description when you mention FOSSA; to call it explicitly, type `/fossa` in VS Code chat, or say "use the /fossa skill to …" in Copilot CLI (run `/skills reload` after copying it in a running session).
 
-**Copilot cloud agent** runs the recipes in a GitHub Actions sandbox, so it needs two repository settings before it can reach FOSSA:
+**Copilot cloud agent** runs each session in a **Cloud** sandbox (the default) or on **GitHub Actions**; you pick when you start the session and can't change it afterwards ([About cloud sandboxes](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/about-cloud-sandboxes)). Both read the same two repository settings, and need them before they can reach FOSSA:
 
 1. **Token:** Settings → Secrets and variables → **Agents** → New repository secret, named `FOSSA_API_KEY` ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/configure-secrets-and-variables)). Don't use a `COPILOT_MCP_` prefix: those secrets reach MCP servers only, not the shell the recipes run in. Actions and Codespaces secrets are not passed to the agent.
-2. **Network:** Settings → Copilot → Internet access → Custom allowlist → add `app.fossa.com` ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/customize-the-agent-firewall)). Without it the agent's firewall blocks every API call.
+2. **Network:** Settings → Copilot → Internet access → Custom allowlist → add `app.fossa.com` ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/customize-the-agent-firewall)). Without it the agent's firewall blocks every API call. The change applies to new sessions only, so start a new one after adding it.
 
-`curl` and `jq` are already on the runner image. If you want the agent to run `fossa analyze` too, install the CLI in `.github/workflows/copilot-setup-steps.yml` on the default branch ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/customize-the-agent-environment); the job must be named `copilot-setup-steps`, and the firewall does not apply to setup steps):
+The recipes need `curl` and `jq`. Both are on GitHub's Ubuntu Actions runner image; GitHub doesn't document the Cloud sandbox's tool set, so if a session there reports `jq: command not found`, start the session on **Actions** instead. To have the agent run `fossa analyze` too, choose **Actions** and install the CLI with setup steps: these run only in Actions sessions, never in a Cloud sandbox. Put them in `.github/workflows/copilot-setup-steps.yml` on the default branch ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/customize-the-agent-environment); the job must be named `copilot-setup-steps`, and the firewall does not apply to setup steps):
 
 ```yaml
 name: Copilot Setup Steps
@@ -90,7 +90,8 @@ fossa/
 plugins/
   fossa-pr/                      # plugin for Claude Code and Codex: FOSSA issues on a pull request
 .github/
-  scripts/validate_skills.py     # CI: every SKILL.md and manifest loads in Claude, Codex, and Copilot
+  workflows/validate.yml         # CI: `validate` (the lint below) + `fossa-pr-mcp` (the plugin's node --test suite)
+  scripts/validate_skills.py     # lints SKILL.md frontmatter (name, description, license, no install metadata), named references, JSON manifests
 ```
 
 ## Plugin: fossa-pr (Claude Code and Codex)
@@ -115,6 +116,6 @@ See [plugins/fossa-pr/README.md](plugins/fossa-pr/README.md) for setup, what eac
 
 ## Status of this skill
 
-This skill is provided informally by FOSSA folks to help you get value from FOSSA + Claude today. It is not a supported FOSSA product surface. It rides on FOSSA's existing REST API — endpoints marked **documented** in the skill are covered at [docs.fossa.com](https://docs.fossa.com/docs/api-documentation); the rest are the same stable endpoints FOSSA's own UI and CLI use, but they can change without notice. An official, supported MCP integration is on FOSSA's roadmap; this skill is the bridge until then, and the workflows it teaches will map cleanly onto that integration when it lands.
+This skill is provided informally by FOSSA folks to help you get value from FOSSA + your AI agent today. It is not a supported FOSSA product surface. It rides on FOSSA's existing REST API — endpoints marked **documented** in the skill are covered at [docs.fossa.com](https://docs.fossa.com/docs/api-documentation); the rest are the same stable endpoints FOSSA's own UI and CLI use, but they can change without notice. An official, supported MCP integration is on FOSSA's roadmap; this skill is the bridge until then, and the workflows it teaches will map cleanly onto that integration when it lands.
 
 Questions, corrections, or "it would be great if it could also…" — tell your FOSSA contact.
