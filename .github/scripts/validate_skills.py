@@ -42,14 +42,19 @@ class _UniqueKeyLoader(yaml.SafeLoader):
     the first mapping from the provenance check)."""
 
     def construct_mapping(self, node, deep=False):
-        self.flatten_mapping(node)  # resolve `<<` merge keys first, as SafeConstructor does
+        # Check the keys written in THIS mapping before `<<` merges are expanded: an explicit key may
+        # override a merged one (YAML merge semantics), but the same key written twice is an error.
+        # Each merge source is itself a mapping node, checked when it is constructed.
         seen = set()
         for key_node, _ in node.value:
+            if key_node.tag == "tag:yaml.org,2002:merge":
+                continue
             key = self.construct_object(key_node, deep=deep)
             key = key if isinstance(key, (str, int, float, bool, type(None))) else repr(key)
             if key in seen:
                 raise yaml.constructor.ConstructorError(None, None, f"duplicate key {key!r}", key_node.start_mark)
             seen.add(key)
+        self.flatten_mapping(node)  # then resolve `<<` merge keys, as SafeConstructor does
         return super().construct_mapping(node, deep=deep)
 
 
