@@ -23,7 +23,8 @@ GET /api/revisions/{REV}/dependencies/{DEP}/resolve
 
 Use when the locator is correct and FOSSA should now be able to resolve it (data backfill, transient failure). Failed resolutions are cached — a dep that failed once does not retry by itself; this endpoint forces it.
 
-- Success: 200, dep re-resolves with license data; the unresolved row disappears.
+- Success: 200 and the row leaves the unknown list. If FOSSA already had a built revision for that package version, it carries its license data at once.
+- **If the revision is new, it is created but never analyzed.** The resolve call matches the locator and creates the revision record (`Revision.fromLocator` → `findCreateFind` in `models/revision/model.ts`), but nothing queues its build. The 200 body says so: `"resolved": false` (often with `"parent_locator": "orphan"`). The row then shows no licenses, every `status` flag `false`, and it stays that way (seen for days). Follow every response with `"resolved": false` with `GET /api/revisions/{DEP}/rebuild` (the dependency drawer's "Reanalyze"; `{DEP}` = the resolved locator from the response's `locator`, URL-encoded), then poll the dependencies list until `status.resolved` is `true` with licenses. The same applies to any dep revision stuck with every status flag `false`.
 - **HTTP 500 with `code: 1009` ("KnowledgeAPI was unable to resolve") is a permanent miss** — the package/version isn't in FOSSA's corpus (private packages, subscription-only distro repos, superseded point-versions dropped from the live index). Don't retry these; route them to a user-defined dependency or a license conclusion instead.
 
 ## 2. Two-step remap (wrong locator → corrected locator)
