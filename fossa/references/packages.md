@@ -31,10 +31,10 @@ Find packages by name when you don't know the exact coordinate:
 
 ```
 GET /api/registry-search/packages?fetcher={mvn|npm|pip|go|…}&q={name}&limit=20
-GET /api/registry-search/versions?fetcher={fetcher}&package={package}&q=&limit=20
+GET /api/registry-search/versions?fetcher={fetcher}&package={package}&limit=20
 ```
 
-The first finds package coordinates matching `q` in one ecosystem; the second lists known versions of a package. Both are in the published API spec.
+The first finds package coordinates matching `q` in one ecosystem; the second lists known versions of a package. To narrow the versions add `&q={text}` (e.g. `q=4`) — but leave `q` out entirely when you have no filter: an empty `q=` is a 400 (`Too small: expected string to have >=1 characters at "q"`; `q` is optional but non-empty, `routes/registrySearch/validators.ts:15, 40` at develop `c780b643a8`; live-verified 2026-12-07: no `q` → 200, `q=` → 400). Both are in the published API spec.
 
 ## Fetch one package's metadata + licenses — documented
 
