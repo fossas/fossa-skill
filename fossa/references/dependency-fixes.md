@@ -62,7 +62,7 @@ POST /api/revisions/{REV}/dependencies
 
 For a registry-qualified Maven locator (see `packages.md`), the registry URL goes at the front of `packageName`, ahead of `group:artifact`, e.g. `"packageName": "https://repository.cloudera.com/artifactory/cloudera-repos:org.apache.avro:avro-ipc"`; `revision` stays the bare version.
 
-**Add the form that names the artifact the project resolves, not just a form with license data.** Maven coordinates are not unique across repositories: a vendor or internal build can reuse a public `group:artifact$version`, and the unqualified probe then returns the public artifact's licenses. Step B checks only licenses and `isUnknown`, so it would pass, and Step C would hide the real dependency behind the public one. When the listed locator carries a registry URL, add the form with that same registry URL. When it is unqualified, add the unqualified form. If that form does not resolve in Step B, or you cannot tell which artifact the project uses, do not fall back to another form for its license data: remove the added dependency and record it as a user-defined dependency (§4).
+**Add the form that names the artifact the project resolves, not just a form with license data.** Maven coordinates are not unique across repositories: a vendor or internal build can reuse a public `group:artifact$version`, and the unqualified probe then returns the public artifact's licenses. Step B checks only licenses and `isUnknown`, so it would pass, and Step C would hide the real dependency behind the public one. When the listed locator carries a registry URL, add the form with that same registry URL. An unresolved Maven row is normally unqualified, because FOSSA adds the registry only after a successful fetch (`modules/fetchers/maven/index.ts:276-289` at FOSSA `4.39.0`), so an unqualified listed locator is not evidence that the project uses the public artifact. Add the unqualified form only after you confirm it: the version carries no vendor or build suffix, and the project's build pulls that coordinate from a public repository, not a private one. Otherwise, or if the added form does not resolve in Step B, do not fall back to another form for its license data: remove the added dependency and record it as a user-defined dependency (§4).
 
 For deb/apk packages, distro coordinates go in **separate fields**, not in the name:
 
@@ -200,7 +200,7 @@ set -euo pipefail                                                               
 ORG=1234
 URL="https://app.fossa.com/api/organizations/$ORG/settings/languages/mvn"
 # mvn-before.json is the rollback. Never overwrite it: a rerun after a PUT would snapshot the changed config
-[ ! -e mvn-before.json ] || { echo "stop: mvn-before.json exists (rollback from an earlier run); see Rollback below"; exit 1; }
+[ ! -e mvn-before.json ] || { echo "stop: mvn-before.json exists from an earlier run, which may or may not have reached the PUT; see Rollback below"; exit 1; }
 curl -sf -H "Authorization: Bearer $FOSSA_API_KEY" -o mvn-before.json.tmp "$URL"   # a failed GET leaves no snapshot
 mv mvn-before.json.tmp mvn-before.json
 # stop on a null/empty config (you would drop the built-in fallback), on a legacy object-map
@@ -222,7 +222,7 @@ comm -23 <(jq -r '.repositories[] | [.id, .url] | @tsv' mvn-before.json | sort) 
 jq '.repositories[] | select(.id == "vendor-releases")' mvn-after.json             # has an _id now
 ```
 
-Rollback: PUT `mvn-before.json`. The recipe refuses to start while that file exists, so a rerun cannot replace the original snapshot with an already-changed config. If a run stops after the PUT, do not rerun it: GET the config, compare it with `mvn-before.json`, and either finish by hand or roll back. Move `mvn-before.json` aside only once the org config is where you want it. Live-verified 2026-12-09 on `4.39.0`: 204, the originals read back identical by `_id`, id and URL, and the added entries carried new `_id`s; a later PUT of the shorter original list removed the added entries.
+Rollback: PUT `mvn-before.json`, but only if it passes the same `jq -e` shape check as above (never PUT an empty file: an empty body is accepted as `{}` and deletes the whole config). The recipe refuses to start while that file exists, so a rerun cannot replace the original snapshot with an already-changed config. If a run stops, do not rerun it: it may have stopped before the PUT, so GET the config and compare it with `mvn-before.json` before deciding to finish by hand, roll back, or move the snapshot aside and start again. Move `mvn-before.json` aside only once the org config is where you want it. Live-verified 2026-12-09 on `4.39.0`: 204, the originals read back identical by `_id`, id and URL, and the added entries carried new `_id`s; a later PUT of the shorter original list removed the added entries.
 
 **It takes effect on the next scan only.** The existing revision keeps its unknowns, and §1's resolve returns 404 `code: 1007` for a package FOSSA has never fetched, even with the repository configured (ANE-3498, live-verified on `4.39.0`). Ask the user to rescan (a new `fossa analyze` or import). After the rescan, re-read the dependency list: vendor SDKs shipped as binary AARs often resolve with no license (see "No license is not the same as unknown" above).
 
