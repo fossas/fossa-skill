@@ -60,6 +60,8 @@ POST /api/revisions/{REV}/dependencies
 }
 ```
 
+For a registry-qualified Maven locator (see `packages.md`), the registry URL goes at the front of `packageName`, ahead of `group:artifact`, e.g. `"packageName": "https://repository.cloudera.com/artifactory/cloudera-repos:org.apache.avro:avro-ipc"`; `revision` stays the bare version.
+
 For deb/apk packages, distro coordinates go in **separate fields**, not in the name:
 
 ```json
@@ -87,7 +89,7 @@ For deb/apk packages, distro coordinates go in **separate fields**, not in the n
 PUT /api/revisions/{REV}/dependencies/{OLD_DEP}/ignore
 ```
 
-`{OLD_DEP}` is the locator exactly as the dependency list returns it, including a registry URL if it has one (`mvn+https://…:group:artifact$version`). Never send a different form, such as a stripped one you probed or added in Step A: this route appends whatever locator you send without checking it against the revision (`routes/revisions/revisions.ts:1196-1226` at FOSSA `4.39.0`), so the stripped form would ignore the corrected dependency and leave the unknown row in place.
+`{OLD_DEP}` is the locator exactly as the dependency list returns it, including a registry URL if it has one (`mvn+https://…:group:artifact$version`). Never send any form other than the one the dependency list returns, whichever form you probed or added in Step A: this route appends whatever locator you send without checking it against the revision (`routes/revisions/revisions.ts:1196-1226` at FOSSA `4.39.0`), so any other form ignores something else (possibly the corrected dependency you just added) and leaves the unknown row in place.
 
 The unknown count drops; the corrected dep carries the license data.
 
