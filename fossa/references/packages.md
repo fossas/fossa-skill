@@ -4,17 +4,19 @@
 
 A **locator** identifies a package revision: `{fetcher}+{package}${revision}`.
 
-| Ecosystem         | Shape                                                  | Example                                                  |
-| ----------------- | ------------------------------------------------------ | -------------------------------------------------------- |
-| Maven             | `mvn+{group}:{artifact}${version}`                     | `mvn+com.fasterxml.jackson.core:jackson-databind$2.15.2` |
-| npm               | `npm+{name}${version}`                                 | `npm+lodash$4.17.21`                                     |
-| PyPI              | `pip+{name}${version}`                                 | `pip+requests$2.31.0`                                    |
-| Go                | `go+{module-path}${version-or-sha}`                    | `go+k8s.io/klog/v2$v2.100.1`                             |
-| Debian/Ubuntu     | `deb+{name}#{distro}#{distroVersion}${arch}#{version}` | `deb+libacl1#ubuntu#22.04$amd64#2.3.1-1`                 |
-| Alpine            | `apk+{name}#{distro}#{distroVersion}${arch}#{version}` | `apk+musl#alpine#3.18$x86_64#1.2.4-r1`                   |
-| Your own projects | `custom+{orgId}/{projectName}`                         | `custom+1234/github.com/acme/api-server`                 |
-| Archive uploads   | `archive+{orgId}/{name}`                               | `archive+1234/vendor-blob`                               |
+| Ecosystem                 | Shape                                                  | Example                                                  |
+| ------------------------- | ------------------------------------------------------ | -------------------------------------------------------- |
+| Maven                     | `mvn+{group}:{artifact}${version}`                     | `mvn+com.fasterxml.jackson.core:jackson-databind$2.15.2` |
+| Maven, registry-qualified | `mvn+{registryUrl}:{group}:{artifact}${version}`       | `mvn+https://repo.example.com/maven:com.acme:sdk$1.0.0`  |
+| npm                       | `npm+{name}${version}`                                 | `npm+lodash$4.17.21`                                     |
+| PyPI                      | `pip+{name}${version}`                                 | `pip+requests$2.31.0`                                    |
+| Go                        | `go+{module-path}${version-or-sha}`                    | `go+k8s.io/klog/v2$v2.100.1`                             |
+| Debian/Ubuntu             | `deb+{name}#{distro}#{distroVersion}${arch}#{version}` | `deb+libacl1#ubuntu#22.04$amd64#2.3.1-1`                 |
+| Alpine                    | `apk+{name}#{distro}#{distroVersion}${arch}#{version}` | `apk+musl#alpine#3.18$x86_64#1.2.4-r1`                   |
+| Your own projects         | `custom+{orgId}/{projectName}`                         | `custom+1234/github.com/acme/api-server`                 |
+| Archive uploads           | `archive+{orgId}/{name}`                               | `archive+1234/vendor-blob`                               |
 
+- A **registry-qualified Maven locator** names the same `{group}:{artifact}` as the unqualified one; FOSSA emits it when the dependency resolved through a non-default repository (`getPackageSpec`, `modules/fetchers/maven/utils/index.ts:95-96`; the Maven fetcher re-keys to the resolving registry, `modules/fetchers/maven/index.ts:276-289`, at FOSSA `4.39.0`). These lookups are exact-string: `GET /api/revisions/{locator}` is a key lookup with a visibility scope (`routes/revisions/revisions.ts:2016-2037`), and FOSSA stores a revision under whichever form resolved it (`Revision.fromLocator` persists the resolved locator, `models/revision/model.ts:436-446`). So **probe both forms**: either can be the one with license data. Observed 2026-12-10 on app.fossa.com: `androidx.activity:activity-compose$1.3.1` → 200 with `Apache-2.0` unqualified, 404 qualified with `https://dl.google.com/dl/android/maven2:`; `org.apache.avro:avro-ipc$1.7.6-cdh5.7.0` → 200 with six license rows (four distinct) qualified with `https://repository.cloudera.com/artifactory/cloudera-repos:`, 200 with none unqualified. For the corrected dependency you add (`dependency-fixes.md` §2 Step A), license data alone does not pick the form: a private repository can reuse public coordinates, so add the form that names the artifact the project resolves (the listed locator's own registry when it carries one), and use a user-defined dependency (§4) when that form does not resolve. An ignore (§2 Step C) must use the locator exactly as the dependency list returns it, never any other form.
 - A **project locator** has no `$revision`; a **revision locator** appends `${revision}` (for `custom+` projects the revision is usually a branch name, commit SHA, or CLI-provided `-r` value).
 - **Always URL-encode locators in paths**: `+` → `%2B`, `/` → `%2F`, `$` → `%24`, `:` → `%3A`, `#` → `%23`.
 
