@@ -4,16 +4,17 @@
 
 A **locator** identifies a package revision: `{fetcher}+{package}${revision}`.
 
-| Ecosystem         | Shape                                                  | Example                                                  |
-| ----------------- | ------------------------------------------------------ | -------------------------------------------------------- |
-| Maven             | `mvn+{group}:{artifact}${version}`                     | `mvn+com.fasterxml.jackson.core:jackson-databind$2.15.2` |
-| npm               | `npm+{name}${version}`                                 | `npm+lodash$4.17.21`                                     |
-| PyPI              | `pip+{name}${version}`                                 | `pip+requests$2.31.0`                                    |
-| Go                | `go+{module-path}${version-or-sha}`                    | `go+k8s.io/klog/v2$v2.100.1`                             |
-| Debian/Ubuntu     | `deb+{name}#{distro}#{distroVersion}${arch}#{version}` | `deb+libacl1#ubuntu#22.04$amd64#2.3.1-1`                 |
-| Alpine            | `apk+{name}#{distro}#{distroVersion}${arch}#{version}` | `apk+musl#alpine#3.18$x86_64#1.2.4-r1`                   |
-| Your own projects | `custom+{orgId}/{projectName}`                         | `custom+1234/github.com/acme/api-server`                 |
-| Archive uploads   | `archive+{orgId}/{name}`                               | `archive+1234/vendor-blob`                               |
+| Ecosystem                 | Shape                                                  | Example                                                  |
+| ------------------------- | ------------------------------------------------------ | -------------------------------------------------------- |
+| Maven                     | `mvn+{group}:{artifact}${version}`                     | `mvn+com.fasterxml.jackson.core:jackson-databind$2.15.2` |
+| Maven, registry-qualified | `mvn+{registryUrl}:{group}:{artifact}${version}`       | `mvn+https://repo.example.com/maven:com.acme:sdk$1.0.0`  |
+| npm                       | `npm+{name}${version}`                                 | `npm+lodash$4.17.21`                                     |
+| PyPI                      | `pip+{name}${version}`                                 | `pip+requests$2.31.0`                                    |
+| Go                        | `go+{module-path}${version-or-sha}`                    | `go+k8s.io/klog/v2$v2.100.1`                             |
+| Debian/Ubuntu             | `deb+{name}#{distro}#{distroVersion}${arch}#{version}` | `deb+libacl1#ubuntu#22.04$amd64#2.3.1-1`                 |
+| Alpine                    | `apk+{name}#{distro}#{distroVersion}${arch}#{version}` | `apk+musl#alpine#3.18$x86_64#1.2.4-r1`                   |
+| Your own projects         | `custom+{orgId}/{projectName}`                         | `custom+1234/github.com/acme/api-server`                 |
+| Archive uploads           | `archive+{orgId}/{name}`                               | `archive+1234/vendor-blob`                               |
 
 - A **project locator** has no `$revision`; a **revision locator** appends `${revision}` (for `custom+` projects the revision is usually a branch name, commit SHA, or CLI-provided `-r` value).
 - **Always URL-encode locators in paths**: `+` → `%2B`, `/` → `%2F`, `$` → `%24`, `:` → `%3A`, `#` → `%23`.
