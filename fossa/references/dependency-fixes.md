@@ -165,7 +165,7 @@ POST /api/revisions/{REV}/dependencies
 ```
 
 - User-defined dependencies are **org-scoped and de-duplicated** — creating the "same" one in two projects reuses one record.
-- `licenseId` is **not validated server-side** — pre-check every id against `GET /api/licenses/{id}` (expect 200) or you'll store a typo as data.
+- `licenseId` is **not validated server-side** — pre-check every id against `GET /api/licenses/{id}` and compare the returned `licenseId` with the string you will write (the lookup is case-insensitive over ids, names and scanner signatures and returns the canonical entry, so `mit` answers 200 with `"licenseId": "MIT"`; recipe and bulk form in `license-corrections.md` → "Validate license IDs") or you'll store a typo as data.
 - For an internal _rebuild_ of an open-source package (e.g. a patched BSD tool), the honest license is the upstream one; put provenance in the license `url`.
 
 ## Bulk-run discipline
