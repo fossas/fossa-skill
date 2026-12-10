@@ -107,13 +107,13 @@ curl -sg -H "Authorization: Bearer $FOSSA_API_KEY" \
 
 ## 3. Validate license IDs before writing
 
-The server does **not** validate `licenseId` strings on these writes — a typo becomes bad data silently. Pre-check every ID (sub-second, read-only):
+The server does **not** validate `licenseId` strings on these writes — a typo becomes bad data silently. Pre-check every ID (sub-second, read-only, no token needed) and compare the **returned** `licenseId` with the string you are about to write — the lookup is case-insensitive over license ids, names and scanner signatures and returns the canonical entry, so `/api/licenses/mit` and `/api/licenses/MIT%20License` both answer 200 with `"licenseId": "MIT"` (live 2026-12-10); a bare 200 does not prove your spelling is the id FOSSA stores:
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}" \
-  -H "Authorization: Bearer $FOSSA_API_KEY" \
-  "https://app.fossa.com/api/licenses/MIT"        # 200 = valid id
+curl -s "https://app.fossa.com/api/licenses/MIT" | jq -r '.licenseId // "INVALID"'   # must print exactly the id you will write; a 404 body prints INVALID
 ```
+
+For a bulk plan, `POST /api/licenses` with `{"licenses": ["MIT", "Apache-2.0", …]}` returns the matching catalog entries — unknown strings are simply absent (`resolveLicenseSignature` per item, `modules/licenses/handlers.ts:16-19`), so diff the returned `licenseId`s against your list (`&onlyIds=true` on the query string trims each entry to `{licenseId}`; live 2026-12-10: `["MIT","Not-A-License-xyz","apache-2.0"]` → `MIT`, `Apache-2.0`). Both routes are in the published spec since FOSSA `a8193e414a` (2026-12-07; `docs/swagger/paths/licenses/getLicense.yaml`, `listLicenses.yaml`), and every full catalog entry now carries a `classification` — `permissive` | `weak-copyleft` | `strong-copyleft` | `restricted` | `unclassified` — derived from `copyleftType` and the restricted review `isRestricted` (restricted wins; `none` + a reviewed `isRestricted: false` = `permissive`; an unreviewed `none` stays `unclassified`, which is what `MIT` reads today while `GPL-3.0-only` reads `strong-copyleft`, live 2026-12-10). It is absent in the `onlyIds` / `idsAndMatches` list modes (`routes/licenses.ts:47-60`, `modules/licenses/handlers.ts:40`, `modules/licenses/utils.ts:90-93`, `shared/types/licenses.ts:22-26, 67-80`, `modules/licenses/README.md:122-146`, develop `e18a8e2369`) — useful when a correction or policy rule should depend on how restrictive a license is, but do not treat `unclassified` as "permissive".
 
 FOSSA license IDs are mostly SPDX (`MIT`, `Apache-2.0`, `GPL-2.0-or-later`), plus some FOSSA-specific ones. When correcting a Linux-distro package, prefer the license stated in the distro's own copyright file (e.g. `changelogs.ubuntu.com/.../copyright`) over guessing from the upstream project.
 
